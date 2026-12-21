@@ -2,8 +2,10 @@ from process_overtones import calculate_dissonance, load_aiff
 import itertools
 from tqdm import tqdm
 import json
+import numpy as np
 
 DISSONANCE_DICT_PATH = './dissonance.json'
+RANDOM_DISSONANCE_DICT_PATH = './rand_dissonance.json'
 
 def chord_permutations(L=4, n=12):
     permutations = []
@@ -22,13 +24,37 @@ def chord_permutations(L=4, n=12):
     return permutations
 
 
+def random_chords(n=100000):
+    dissonance_dict = dict()
+    base_freqs, base_amps = load_aiff()
+
+    perms = []
+    for _ in range(n):
+        perms.append(sorted([ 0, np.random.random() * 12, np.random.random() * 12, np.random.random() * 12 ]))
+        
+    for perm in tqdm(perms, desc='Calculating dissonance', total=len(perms)):
+        pairs = [ [ base_freqs * pow(2, n/12), base_amps ] for n in perm ]
+        flat_pairs = list(itertools.chain.from_iterable(pairs))
+        dissonance_dict[','.join([ str(i) for i in perm ])] = calculate_dissonance(*flat_pairs)
+
+    with open(RANDOM_DISSONANCE_DICT_PATH, 'w') as f:
+        json.dump(dissonance_dict, f)
+
+
 def load_dissonance_dict():
-    main()
+    # main()
     with open(DISSONANCE_DICT_PATH, 'r') as f:
+        return json.load(f)
+
+    
+def load_rand_dissonance_dict():
+    # main()
+    with open(RANDOM_DISSONANCE_DICT_PATH, 'r') as f:
         return json.load(f)
 
 
 def main():
+    random_chords()
     perms = chord_permutations()
     dissonance_dict = dict()
     base_freqs, base_amps = load_aiff()

@@ -1,6 +1,6 @@
 import tkinter as tk
-from process_overtones import load_aiff, calculate_dissonance
-from calculate_chord import load_dissonance_dict
+from process_overtones import load_aiff, calculate_dissonance, calculate_distance
+from calculate_chord import load_dissonance_dict, load_rand_dissonance_dict
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import sounddevice as sd
@@ -25,19 +25,40 @@ def graph_frequencies(parent, freqs, mags, n):
 
     return canvas, lines
 
-def graph_dissonance(parent, freqs, mags):
+def graph_dissonance(parent, freqs, mags, sliders):
     fig = Figure(figsize=(5, 2), dpi=100)
     ax = fig.add_subplot(111)
-    ax.hist(load_dissonance_dict().values(), bins=50, orientation='horizontal', color='red')
+    # ax.hist(load_dissonance_dict().values(), bins=50, orientation='horizontal', color='red')
+
+    def on_hover(event):
+        if 'shift' not in event.modifiers: # only while Shift is held
+            return
+        hit, info = points.contains(event)
+        if not hit:
+            return
+        ind = info['ind']  # all points within the radius: take the closest on screen
+        xy = ax.transData.transform(np.column_stack(points.get_data())[ind])
+        i = int(ind[np.argmin(np.hypot(xy[:, 0] - event.x, xy[:, 1] - event.y))])
+        notes = [ float(n) for n in list(diss_dict.keys())[i].split(',') ]
+        for s, n in zip(sliders, notes):
+            s.set(n)
+
+    diss_dict = load_dissonance_dict()
+    diss_dict2 = load_rand_dissonance_dict()
+    ax.plot(diss_dict2.values(), [ calculate_distance([ float(s) for s in k.split(',') ]) for k in diss_dict2.keys() ], marker='o', ms=2, ls='none', color='red', picker=0)
+    points, = ax.plot(diss_dict.values(), [ calculate_distance([ float(s) for s in k.split(',') ]) for k in diss_dict.keys() ], marker='o', ms=2, ls='none', picker=5)
+    fig.canvas.mpl_connect('motion_notify_event', on_hover)
+
     ax.set_title("Dissonance")
     ax.grid(True)
-    line = ax.axhline(y=calculate_dissonance(*[freqs, mags] * len(AUDIO_FREQ)), color='black', ls='-')
+    linex = ax.axvline(calculate_dissonance(*[freqs, mags] * len(AUDIO_FREQ)), color='black', ls='-')
+    liney = ax.axhline(calculate_distance(AUDIO_FREQ), color='black', ls='-')
 
     canvas = FigureCanvasTkAgg(fig, master=parent)
     canvas.draw()
     canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
-    return canvas, line
+    return canvas, [ linex, liney ]
 
 ## audio
 
@@ -106,8 +127,9 @@ def main():
     root.title("Main Window - Graph 1")
 
     main_area = tk.Frame(root)
+    freq_sliders = []
     freq_canvas, freq_plots = graph_frequencies(main_area, freqs, mags, len(AUDIO_FREQ))
-    diss_canvas, diss_line = graph_dissonance(main_area, freqs, mags)
+    diss_canvas, diss_lines = graph_dissonance(main_area, freqs, mags, freq_sliders)
 
     # window functions
     def audio_callback(outdata, frames, time, status):
@@ -140,19 +162,21 @@ def main():
 
     def on_slide(val, idx):
         global AUDIO_FREQ, last_selected_button
-        AUDIO_FREQ[idx] = int(val)
+        AUDIO_FREQ[idx] = float(val)
         freq_plots[idx].set_xdata(freqs[::4] * pow(2, AUDIO_FREQ[idx]/12))
         freq_canvas.draw_idle()
 
         if last_selected_button in button_keys:
             button_keys[last_selected_button].config(bg='white')
 
-        last_selected_button = ','.join([ str(i) for i in AUDIO_FREQ ])
+        last_selected_button = ','.join([ str(int(round(i))) for i in AUDIO_FREQ ])
         if last_selected_button in button_keys:
             button_keys[last_selected_button].config(bg='red')
 
         current = calculate_dissonance(*[x for i in AUDIO_FREQ for x in (freqs * pow(2, i/12), mags)])
-        diss_line.set_ydata([current, current])
+        current2 = calculate_distance(AUDIO_FREQ)
+        diss_lines[0].set_xdata([current, current])
+        diss_lines[1].set_ydata([current2, current2])
         diss_canvas.draw_idle()
 
     def play_audio():
@@ -181,13 +205,12 @@ def main():
         root.destroy()
 
     # ui
-    freq_sliders = []
     for i, f in enumerate(AUDIO_FREQ):
         slider = tk.Scale(
             main_area,
             from_=0,
-            to=24,
-            resolution=1,
+            to=12,
+            resolution=0.001,
             orient=tk.HORIZONTAL,
             label=f"Horizontal Shift (Δx) ({i+1})",
             command=lambda val, idx=i: on_slide(val, idx)
