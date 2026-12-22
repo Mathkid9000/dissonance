@@ -7,21 +7,11 @@ import numpy as np
 DISSONANCE_DICT_PATH = './dissonance.json'
 RANDOM_DISSONANCE_DICT_PATH = './rand_dissonance.json'
 
-def chord_permutations(L=4, n=12):
-    permutations = []
-    for dim in itertools.product(*([ range(1) ] + [ range(n+1) for _ in range(L-1) ])):
-        if len(set(dim)) != L:
-            continue
-
-        is_ascending = True
-        for i in range(L - 1):
-            if dim[i] > dim[i+1]:
-                is_ascending = False
-                break
-
-        if is_ascending:
-            permutations.append(dim)
-    return permutations
+def chord_permutations(L=4, n=12, res=0.1):
+    # res is the step size in semitones (1 = whole semitones, 0.01 = cents)
+    steps = int(n / res + 1e-9)
+    notes = [ round(i * res, 10) for i in range(1, steps + 1) ]
+    return [ (0, *c) for c in itertools.combinations(notes, L - 1) ]
 
 
 def random_chords(n=100000):
@@ -54,7 +44,7 @@ def load_rand_dissonance_dict():
 
 
 def main():
-    random_chords()
+    # random_chords()
     perms = chord_permutations()
     dissonance_dict = dict()
     base_freqs, base_amps = load_aiff()

@@ -1,13 +1,14 @@
 import tkinter as tk
 from process_overtones import load_aiff, calculate_dissonance, calculate_distance
 from calculate_chord import load_dissonance_dict, load_rand_dissonance_dict
+from classify_chord import color_dots
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import sounddevice as sd
 import numpy as np
 
 def graph_frequencies(parent, freqs, mags, n):
-    fig = Figure(figsize=(5, 3), dpi=100)
+    fig = Figure(figsize=(0, 0), dpi=100)
     ax = fig.add_subplot(111)
 
     lines = []
@@ -44,9 +45,10 @@ def graph_dissonance(parent, freqs, mags, sliders):
             s.set(n)
 
     diss_dict = load_dissonance_dict()
-    diss_dict2 = load_rand_dissonance_dict()
-    ax.plot(diss_dict2.values(), [ calculate_distance([ float(s) for s in k.split(',') ]) for k in diss_dict2.keys() ], marker='o', ms=2, ls='none', color='red', picker=0)
+    # diss_dict2 = load_rand_dissonance_dict()
+    # ax.plot(diss_dict2.values(), [ calculate_distance([ float(s) for s in k.split(',') ]) for k in diss_dict2.keys() ], marker='o', ms=2, ls='none', color='red', picker=5, alpha=0.5)
     points, = ax.plot(diss_dict.values(), [ calculate_distance([ float(s) for s in k.split(',') ]) for k in diss_dict.keys() ], marker='o', ms=2, ls='none', picker=5)
+    color_dots(ax, points, diss_dict)
     fig.canvas.mpl_connect('motion_notify_event', on_hover)
 
     ax.set_title("Dissonance")
@@ -90,14 +92,15 @@ def add_scrollbar(root, freqs, freq_plots, sliders, graph_canvas):
 
 
     dissonance_dict = load_dissonance_dict()
-    keys = sorted(dissonance_dict, key=dissonance_dict.get, reverse=True)
+    sorted_dict = sorted(dissonance_dict, key=dissonance_dict.get, reverse=True)
+    keys = sorted_dict[:20] + sorted_dict[-20:]
 
     def update_current(k):
         global AUDIO_FREQ
-        AUDIO_FREQ = [ int(i) for i in k.split(',') ]
+        AUDIO_FREQ = [ float(i) for i in k.split(',') ]
         for i, plot, slider in zip(k.split(','), freq_plots, sliders):
-            plot.set_xdata(freqs[::4] * pow(2, int(i)/12))
-            slider.set(int(i))
+            plot.set_xdata(freqs[::4] * pow(2, float(i)/12))
+            slider.set(float(i))
         graph_canvas.draw_idle()
 
     button_dict = dict()
@@ -169,7 +172,7 @@ def main():
         if last_selected_button in button_keys:
             button_keys[last_selected_button].config(bg='white')
 
-        last_selected_button = ','.join([ str(int(round(i))) for i in AUDIO_FREQ ])
+        last_selected_button = ','.join([ str(round(i*10) / 10) for i in AUDIO_FREQ ])
         if last_selected_button in button_keys:
             button_keys[last_selected_button].config(bg='red')
 

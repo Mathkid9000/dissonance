@@ -2,7 +2,7 @@ import numpy as np
 import librosa
 import math
 
-AIFF_FILE_PATH = './samples/Yamaha-TG77-Ivory-Piano-C4.wav'
+AIFF_FILE_PATH = './samples/me/sax.wav'
 N_FFT = 16384*2
 
 def load_aiff():
@@ -15,7 +15,7 @@ def load_aiff():
     magnitudes = np.abs(stft_matrix) # (freqs, t)
     magnitudes_db = librosa.amplitude_to_db(magnitudes, ref=np.max)
 
-    frame = magnitudes_db[:,rms.argmax() + 100].flatten()
+    frame = magnitudes_db[:,rms.argmax() + 10].flatten()
     min_mag, max_mag = min(frame), max(frame)
     frame = (frame - min_mag) / (max_mag - min_mag)
 
@@ -40,6 +40,6 @@ def calculate_dissonance(*tones): # freqs1, mags1, freqs2, mags2, ...
 def calculate_distance(notes):
     gaps = [ abs(a - b) for a, b in zip(notes[:-1], notes[1:]) ]
 
-    gaps = [ math.sqrt(min(g, 12 / 3)) for g in gaps ]
+    gaps = [ math.sqrt(g) for g in gaps ]
 
     return sum(gaps) / len(gaps)
